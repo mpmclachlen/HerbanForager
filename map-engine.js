@@ -110,9 +110,11 @@
         if (this.viewType === "hybrid") {
           this.leafletMap.removeLayer(this.leafletBaseLayers.roadmap);
           this.leafletBaseLayers.hybrid.addTo(this.leafletMap);
+          this.leafletBaseLayers.hybridRoads.addTo(this.leafletMap);
           this.leafletBaseLayers.hybridLabels.addTo(this.leafletMap);
         } else {
           this.leafletMap.removeLayer(this.leafletBaseLayers.hybrid);
+          this.leafletMap.removeLayer(this.leafletBaseLayers.hybridRoads);
           this.leafletMap.removeLayer(this.leafletBaseLayers.hybridLabels);
           this.leafletBaseLayers.roadmap.addTo(this.leafletMap);
         }
@@ -256,11 +258,10 @@
       });
 
       const roadmap = L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
           attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO',
-          subdomains: "abcd",
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
           maxZoom: 19,
         }
       );
@@ -273,15 +274,24 @@
         }
       );
 
-      const hybridLabels = L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",
+      const hybridRoads = L.tileLayer(
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
         {
-          subdomains: "abcd",
           maxZoom: 19,
+          pane: "overlayPane",
         }
       );
 
-      this.leafletBaseLayers = { roadmap, hybrid, hybridLabels };
+      const hybridLabels = L.tileLayer(
+        "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Labels &copy; Esri",
+          maxZoom: 19,
+          pane: "overlayPane",
+        }
+      );
+
+      this.leafletBaseLayers = { roadmap, hybrid, hybridRoads, hybridLabels };
 
       let tileErrors = 0;
       roadmap.on("tileerror", () => {
@@ -293,6 +303,7 @@
 
       if (this.viewType === "hybrid") {
         hybrid.addTo(this.leafletMap);
+        hybridRoads.addTo(this.leafletMap);
         hybridLabels.addTo(this.leafletMap);
       } else {
         roadmap.addTo(this.leafletMap);
