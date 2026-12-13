@@ -5,7 +5,7 @@
 // 3. Browser localStorage fallback (when opened directly via file://)
 (function (global) {
   const { INITIAL_PLANTS } = global.HerbanData;
-  const STORAGE_KEY = "herban_forager_plants_v1";
+  const STORAGE_KEY = "herban_forager_plants_v2";
 
   function formatRelativeTime(isoString) {
     if (!isoString) return "Recently";
@@ -96,7 +96,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (_) {
       // ignore

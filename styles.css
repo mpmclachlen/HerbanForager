@@ -757,10 +757,20 @@ body {
   pointer-events: none;
 }
 
-/* Custom Map Pins (Shared between Leaflet and Sketch) */
+/* Custom Map Pins (Shared across Google Maps, Leaflet, and Offline) */
 .hf-leaflet-icon {
   background: transparent;
   border: none;
+}
+
+.gmap-pin-wrap {
+  transform: translate(-50%, -36px);
+  user-select: none;
+}
+
+.gmap-pin-wrap.is-draft {
+  transform: translate(-50%, -100%);
+  pointer-events: none;
 }
 
 .hf-pin {

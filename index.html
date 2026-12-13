@@ -43,7 +43,7 @@
           <input
             id="searchInput"
             type="search"
-            placeholder="Search herb, fruit, street (e.g. rosemary, fig, Hawthorne)..."
+            placeholder="Search herb, fruit, street (e.g. rosemary, fig, Oak St)..."
             aria-label="Search plants, herbs, and streets"
           />
           <button id="clearSearchBtn" class="clear-search is-hidden" type="button" aria-label="Clear search">
@@ -67,7 +67,7 @@
         <aside class="sidebar" id="sidebar" aria-label="Filter and browse tagged plants">
           <div class="sidebar-header">
             <div class="results-summary">
-              <span id="resultsCount" class="results-count">16 spots</span>
+              <span id="resultsCount" class="results-count">0 spots</span>
               <div class="summary-actions">
                 <span id="syncBadge" class="sync-badge" title="Storage mode">Loading...</span>
                 <button id="refreshSpotsBtn" class="icon-refresh-btn" type="button" title="Refresh shared tags" aria-label="Refresh shared tags">
@@ -139,16 +139,15 @@
           </div>
 
           <!-- Map Containers -->
+          <div id="googleMap" class="map-canvas is-hidden"></div>
           <div id="leafletMap" class="map-canvas is-hidden"></div>
-          <div id="sketchMap" class="map-canvas sketch-container"></div>
+          <div id="offlineMap" class="map-canvas sketch-container"></div>
 
           <!-- Map Floating Controls (Top-Right) -->
           <div class="map-top-controls">
-            <div class="map-mode-switch" role="group" aria-label="Map style">
-              <button id="modeSketchBtn" class="mode-btn is-active" type="button">Neighborhood Sketch</button>
-              <button id="modeLeafletBtn" class="mode-btn" type="button" title="Street map via OpenStreetMap">
-                Street Map
-              </button>
+            <div class="map-mode-switch" role="group" aria-label="Map view">
+              <button id="viewRoadmapBtn" class="mode-btn is-active" type="button">Map</button>
+              <button id="viewSatelliteBtn" class="mode-btn" type="button">Satellite</button>
             </div>
           </div>
 
@@ -178,7 +177,7 @@
 
           <!-- Mobile Sidebar Drawer Toggle -->
           <button id="mobileDrawerToggle" class="mobile-drawer-btn" type="button">
-            Browse List (<span id="mobileCount">16</span>)
+            Browse List (<span id="mobileCount">0</span>)
           </button>
 
           <!-- Selected Plant Detail Card -->
@@ -293,7 +292,7 @@
               id="addressHintInput"
               name="addressHint"
               type="text"
-              placeholder="e.g. SE Hawthorne & 28th (North sidewalk strip)"
+              placeholder="e.g. Oak St & 4th Ave (North sidewalk strip)"
               required
             />
           </div>

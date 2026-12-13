@@ -1,12 +1,26 @@
-// Seed data and plant taxonomy for Herban Forager
+// Plant taxonomy and autocomplete suggestions for Herban Forager (no placeholder locations)
 (function (global) {
-  const MAP_BOUNDS = {
-    center: { lat: 45.5155, lng: -122.6355 },
-    minLat: 45.5085,
-    maxLat: 45.5225,
-    minLng: -122.6485,
-    maxLng: -122.6225,
+  const DEFAULT_VIEW = {
+    lat: 39.8283,
+    lng: -98.5795,
+    zoom: 4,
   };
+
+  function getDefaultCenter() {
+    const cfg = global.HERBAN_CONFIG && global.HERBAN_CONFIG.DEFAULT_CENTER;
+    if (
+      cfg &&
+      Number.isFinite(Number(cfg.lat)) &&
+      Number.isFinite(Number(cfg.lng))
+    ) {
+      return {
+        lat: Number(cfg.lat),
+        lng: Number(cfg.lng),
+        zoom: Number.isFinite(Number(cfg.zoom)) ? Number(cfg.zoom) : 13,
+      };
+    }
+    return { ...DEFAULT_VIEW };
+  }
 
   const CATEGORIES = {
     herb: {
@@ -83,7 +97,7 @@
     },
   };
 
-  // Common plant presets for quick tagging & filtering
+  // Common plant presets for quick tagging & category auto-fill
   const PLANT_SUGGESTIONS = [
     { plantType: "Rosemary", scientificName: "Salvia rosmarinus", category: "herb" },
     { plantType: "Mint", scientificName: "Mentha × piperita", category: "herb" },
@@ -103,364 +117,11 @@
     { plantType: "Nasturtium", scientificName: "Tropaeolum majus", category: "flower" },
   ];
 
-  const INITIAL_PLANTS = [
-    {
-      id: "hf-1",
-      plantType: "Rosemary",
-      title: "Prostrate Rosemary Hedge",
-      scientificName: "Salvia rosmarinus",
-      category: "herb",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5168,
-      lng: -122.6392,
-      addressHint: "SE Hawthorne & 26th Ave (North sidewalk strip)",
-      description:
-        "Large cascading rosemary spilling over the low brick curb along the public parking strip. Fragrant year-round and gets plenty of afternoon sun.",
-      harvestTips:
-        "Snip 4-6 inch green tips from the upper canopy using clean shears rather than breaking woody stems. Avoid the lowest curb edge.",
-      ownerInfo: null,
-      season: "Year-round",
-      verifiedCount: 24,
-      lastVerified: "2 days ago",
-      addedBy: "Elena R.",
-    },
-    {
-      id: "hf-2",
-      plantType: "Rosemary",
-      title: "Tuscan Blue Rosemary Bush",
-      scientificName: "Salvia rosmarinus 'Tuscan Blue'",
-      category: "herb",
-      accessType: "homeowner_shared",
-      status: "abundant",
-      lat: 45.5142,
-      lng: -122.6318,
-      addressHint: "SE Salmon & 33rd Ave (Front cedar planter)",
-      description:
-        "Upright rosemary thriving in our sunny front sidewalk box. We planted extra specifically for neighborhood cooks!",
-      harvestTips:
-        "Help yourself to a few sprigs anytime. There is a small jar of twine by the mailbox if you want to tie a bundle.",
-      ownerInfo: {
-        name: "Marcus & Priya T.",
-        rule: "Open anytime — take up to 3-4 sprigs per visit",
-      },
-      season: "Year-round",
-      verifiedCount: 19,
-      lastVerified: "Yesterday",
-      addedBy: "Marcus T.",
-    },
-    {
-      id: "hf-3",
-      plantType: "Rosemary",
-      title: "Corner Alley Rosemary",
-      scientificName: "Salvia rosmarinus",
-      category: "herb",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5194,
-      lng: -122.6295,
-      addressHint: "NE Laurelhurst Park South Trail entrance",
-      description:
-        "Hardy established rosemary bush flanking the public footpath entrance near the bike rack. Very dense growth.",
-      harvestTips: "Best harvested from the inner sunlit side away from foot traffic.",
-      ownerInfo: null,
-      season: "Year-round",
-      verifiedCount: 11,
-      lastVerified: "5 days ago",
-      addedBy: "Sam K.",
-    },
-    {
-      id: "hf-4",
-      plantType: "Fig",
-      title: "Desert King Fig Tree",
-      scientificName: "Ficus carica",
-      category: "fruit_tree",
-      accessType: "homeowner_shared",
-      status: "abundant",
-      lat: 45.5181,
-      lng: -122.6415,
-      addressHint: "SE Yamhill & 24th Ave (Overhanging wooden fence)",
-      description:
-        "Massive fig tree whose branches hang generously over the sidewalk. Produces sweet green-skinned figs with strawberry-pink centers.",
-      harvestTips:
-        "Gently test for softness at the neck—ripe figs droop slightly. Anything reachable from the sidewalk is fair game; please don't climb the fence.",
-      ownerInfo: {
-        name: "Nadia V.",
-        rule: "Sidewalk-reachable fruit is free to share; please leave unripe green figs",
-      },
-      season: "Late Summer – Early Fall",
-      verifiedCount: 38,
-      lastVerified: "Today",
-      addedBy: "Nadia V.",
-    },
-    {
-      id: "hf-5",
-      plantType: "Blackberry",
-      title: "Creekside Blackberry Bramble",
-      scientificName: "Rubus ursinus / armeniacus",
-      category: "bush",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5124,
-      lng: -122.6272,
-      addressHint: "Alder Creek Greenway Trail (East bank)",
-      description:
-        "Sun-drenched wild berry patch along the public greenway path. Upper canes are untouched and super sweet.",
-      harvestTips:
-        "Wear long sleeves and bring a small container. Pick matte-black berries above waist height.",
-      ownerInfo: null,
-      season: "July – September",
-      verifiedCount: 31,
-      lastVerified: "3 days ago",
-      addedBy: "Jules M.",
-    },
-    {
-      id: "hf-6",
-      plantType: "Mint",
-      title: "Curbside Spearmint Patch",
-      scientificName: "Mentha spicata",
-      category: "herb",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5159,
-      lng: -122.6345,
-      addressHint: "SE 30th Ave & Taylor St (Tree well)",
-      description:
-        "Vigorous spearmint spreading in the sunny municipal tree well. Smells incredible when brushed past.",
-      harvestTips:
-        "Pinch stems just above a leaf pair to encourage bushier regrowth. Wash well before steeping in tea.",
-      ownerInfo: null,
-      season: "Spring – Late Fall",
-      verifiedCount: 15,
-      lastVerified: "4 days ago",
-      addedBy: "Devon L.",
-    },
-    {
-      id: "hf-7",
-      plantType: "Meyer Lemon",
-      title: "Porchside Meyer Lemon",
-      scientificName: "Citrus × meyeri",
-      category: "fruit_tree",
-      accessType: "homeowner_shared",
-      status: "moderate",
-      lat: 45.5116,
-      lng: -122.6378,
-      addressHint: "SE Division & 28th Ave (South-facing porch)",
-      description:
-        "Sheltered dwarf Meyer lemon tree fruiting heavily near our front steps. Thin-skinned, floral, and slightly sweeter than grocery lemons.",
-      harvestTips:
-        "Take 1 or 2 golden-yellow lemons when the basket sign is out on the gate.",
-      ownerInfo: {
-        name: "Grandpa Leo",
-        rule: "Only pick when 'Share Basket' tag is hanging on gate (9am–6pm)",
-      },
-      season: "Winter – Spring",
-      verifiedCount: 27,
-      lastVerified: "Yesterday",
-      addedBy: "Leo H.",
-    },
-    {
-      id: "hf-8",
-      plantType: "Lavender",
-      title: "English Lavender Border",
-      scientificName: "Lavandula angustifolia",
-      category: "flower",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5202,
-      lng: -122.6368,
-      addressHint: "SE Ankeny & 28th Pl (Median traffic circle)",
-      description:
-        "Municipal pollinator traffic circle planted with culinary English lavender. Pollinators love it—great for baking or sachets.",
-      harvestTips:
-        "Watch carefully for bees! Snip a small handful of flower spikes from different clumps so the circle stays lush.",
-      ownerInfo: null,
-      season: "June – August",
-      verifiedCount: 18,
-      lastVerified: "6 days ago",
-      addedBy: "Chloe W.",
-    },
-    {
-      id: "hf-9",
-      plantType: "Bay Laurel",
-      title: "Street-Side Bay Laurel Tree",
-      scientificName: "Laurus nobilis",
-      category: "herb",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5131,
-      lng: -122.6435,
-      addressHint: "SE Lincoln & 22nd Ave (Parking strip)",
-      description:
-        "Mature aromatic sweet bay tree in the public right-of-way. Much more flavorful than store-bought dried bay leaves.",
-      harvestTips:
-        "Pick mature dark-green leaves and air-dry them on a kitchen towel for a week before jarring.",
-      ownerInfo: null,
-      season: "Year-round",
-      verifiedCount: 22,
-      lastVerified: "3 days ago",
-      addedBy: "Ari P.",
-    },
-    {
-      id: "hf-10",
-      plantType: "Plum",
-      title: "Mirabelle Golden Plum",
-      scientificName: "Prunus domestica subsp. syriaca",
-      category: "fruit_tree",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5177,
-      lng: -122.6258,
-      addressHint: "SE Stark & 38th Ave (Greenway alley)",
-      description:
-        "Historic street tree dropping small, honey-sweet golden plums every August. Usually far more fruit than any one person can gather.",
-      harvestTips:
-        "Bring a paper bag—lightly shaking low branches drops perfectly ripe fruit.",
-      ownerInfo: null,
-      season: "Late July – August",
-      verifiedCount: 29,
-      lastVerified: "Today",
-      addedBy: "Tessa G.",
-    },
-    {
-      id: "hf-11",
-      plantType: "Thyme",
-      title: "Lemon Thyme Stone Wall",
-      scientificName: "Thymus citriodorus",
-      category: "herb",
-      accessType: "homeowner_shared",
-      status: "abundant",
-      lat: 45.5152,
-      lng: -122.6448,
-      addressHint: "SE Main & 21st Ave (Low rock retaining wall)",
-      description:
-        "Bright citrus-scented thyme creeping across the top of our dry-stack stone wall right by the sidewalk.",
-      harvestTips:
-        "Use scissors to trim the blooming tips; avoid pulling up the woody runners.",
-      ownerInfo: {
-        name: "Hannah & Ben",
-        rule: "Always welcome to snip a handful for dinner!",
-      },
-      season: "Spring – Fall",
-      verifiedCount: 13,
-      lastVerified: "4 days ago",
-      addedBy: "Hannah S.",
-    },
-    {
-      id: "hf-12",
-      plantType: "Blueberry",
-      title: "Community Hedge Blueberries",
-      scientificName: "Vaccinium corymbosum",
-      category: "bush",
-      accessType: "homeowner_shared",
-      status: "moderate",
-      lat: 45.5198,
-      lng: -122.6429,
-      addressHint: "SE Belmont & 23rd Ave (Sidewalk fence)",
-      description:
-        "Row of 5 highbush blueberries planted as an edible living fence along the public sidewalk.",
-      harvestTips:
-        "Wait until berries are deep dusty blue all the way around the stem before picking.",
-      ownerInfo: {
-        name: "Oak Street Co-op",
-        rule: "Limit 1 small cup per person so kids walking by get some too",
-      },
-      season: "July – August",
-      verifiedCount: 21,
-      lastVerified: "2 days ago",
-      addedBy: "Oak Co-op",
-    },
-    {
-      id: "hf-13",
-      plantType: "Fennel",
-      title: "Wild Sweet Fennel Stand",
-      scientificName: "Foeniculum vulgare",
-      category: "herb",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5105,
-      lng: -122.6312,
-      addressHint: "Railroad Easement Path near SE 34th",
-      description:
-        "Tall feathery wild fennel with intense anise aroma. Fronds, yellow flowers, and green seeds are all culinary gold.",
-      harvestTips:
-        "Verify scent by rubbing a frond—true fennel smells unmistakably of licorice (never harvest look-alikes without scent check).",
-      ownerInfo: null,
-      season: "Spring – Autumn",
-      verifiedCount: 16,
-      lastVerified: "1 week ago",
-      addedBy: "Mateo C.",
-    },
-    {
-      id: "hf-14",
-      plantType: "Nasturtium",
-      title: "Peppery Nasturtium Cascade",
-      scientificName: "Tropaeolum majus",
-      category: "flower",
-      accessType: "homeowner_shared",
-      status: "abundant",
-      lat: 45.5136,
-      lng: -122.6352,
-      addressHint: "SE Madison & 29th Ave (Sidewalk arbor)",
-      description:
-        "Bright orange and crimson edible blossoms and lily-pad leaves spilling from raised sidewalk beds.",
-      harvestTips:
-        "Both flowers and young leaves have a spicy radish/watercress bite—amazing on salads and focaccia.",
-      ownerInfo: {
-        name: "Sora K.",
-        rule: "Pick flowers freely; leave roots and main vines intact",
-      },
-      season: "Late Spring – Frost",
-      verifiedCount: 9,
-      lastVerified: "3 days ago",
-      addedBy: "Sora K.",
-    },
-    {
-      id: "hf-15",
-      plantType: "Elderberry",
-      title: "Blue Elderberry Grove",
-      scientificName: "Sambucus cerulea",
-      category: "bush",
-      accessType: "public_row",
-      status: "dormant",
-      lat: 45.521,
-      lng: -122.6255,
-      addressHint: "Laurelhurst Park Northeast Meadow Edge",
-      description:
-        "Native blue elderberry shrubs along the public meadow border. White flower umbels in June, dusty blue berries in September.",
-      harvestTips:
-        "Always cook elderberries before eating (great for syrups and jams). Leave plenty for native songbirds.",
-      ownerInfo: null,
-      season: "June (flowers) / Sept (berries)",
-      verifiedCount: 14,
-      lastVerified: "2 weeks ago",
-      addedBy: "Forestry Volunteer",
-    },
-    {
-      id: "hf-16",
-      plantType: "Sage",
-      title: "Velvet Culinary Sage",
-      scientificName: "Salvia officinalis",
-      category: "herb",
-      accessType: "public_row",
-      status: "abundant",
-      lat: 45.5162,
-      lng: -122.6285,
-      addressHint: "SE Salmon & 36th Ave (Bioswale curb garden)",
-      description:
-        "Silvery-green garden sage thriving on the upper dry berm of the neighborhood bioswale.",
-      harvestTips:
-        "Harvest from the upper dry terrace only (not the storm basin bottom). Great fried in brown butter.",
-      ownerInfo: null,
-      season: "Spring – Winter",
-      verifiedCount: 12,
-      lastVerified: "5 days ago",
-      addedBy: "Elena R.",
-    },
-  ];
+  // Empty by default: only real user-tagged plants are displayed.
+  const INITIAL_PLANTS = [];
 
   const exported = {
-    MAP_BOUNDS,
+    getDefaultCenter,
     CATEGORIES,
     ACCESS_TYPES,
     HARVEST_STATUSES,

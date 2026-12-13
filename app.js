@@ -63,8 +63,8 @@
     closeEtiquetteBtn: document.getElementById("closeEtiquetteBtn"),
     gotItEtiquetteBtn: document.getElementById("gotItEtiquetteBtn"),
 
-    modeSketchBtn: document.getElementById("modeSketchBtn"),
-    modeLeafletBtn: document.getElementById("modeLeafletBtn"),
+    viewRoadmapBtn: document.getElementById("viewRoadmapBtn"),
+    viewSatelliteBtn: document.getElementById("viewSatelliteBtn"),
     zoomInBtn: document.getElementById("zoomInBtn"),
     zoomOutBtn: document.getElementById("zoomOutBtn"),
     locateMeBtn: document.getElementById("locateMeBtn"),
@@ -80,11 +80,14 @@
       : "Demo mode: changes save to your browser only until Supabase or server.js is active";
   }
 
-  async function refreshPlantsFromStore({ quiet = false } = {}) {
+  async function refreshPlantsFromStore({ quiet = false, fitMap = false } = {}) {
     try {
       const loaded = await storage.getPlants();
       state.plants = loaded;
       render();
+      if (fitMap && loaded.length > 0 && mapEngine.hasLiveMap()) {
+        mapEngine.fitToPlants(loaded);
+      }
       if (!quiet) {
         showToast("Updated map with latest community tags.");
       }
@@ -111,30 +114,70 @@
     }, 3000);
   }
 
-  // Initialize Map Engine
+  // Initialize Map Engine (Google Maps if configured, else Leaflet, else offline grid)
   const mapEngine = new window.HerbanMapEngine({
+    googleContainer: document.getElementById("googleMap"),
     leafletContainer: document.getElementById("leafletMap"),
-    sketchContainer: document.getElementById("sketchMap"),
+    offlineContainer: document.getElementById("offlineMap"),
     onSelectPlant: (id) => {
       selectPlant(id, { fly: false });
     },
     onPickLocation: (coords) => {
       openTagModal(coords);
     },
-    onModeChange: (mode) => {
-      els.modeSketchBtn.classList.toggle("is-active", mode === "sketch");
-      els.modeLeafletBtn.classList.toggle("is-active", mode === "leaflet");
+    onViewChange: (viewType, provider) => {
+      els.viewRoadmapBtn.classList.toggle("is-active", viewType === "roadmap");
+      els.viewSatelliteBtn.classList.toggle("is-active", viewType === "hybrid");
+      const live = provider === "google" || provider === "leaflet";
+      els.viewRoadmapBtn.disabled = !live;
+      els.viewSatelliteBtn.disabled = !live;
     },
   });
 
-  // Disable Street Map button until Leaflet loads
-  els.modeLeafletBtn.disabled = !mapEngine.leafletAvailable;
-  if (!mapEngine.leafletAvailable) {
-    els.modeLeafletBtn.title = "Loading street map...";
-    loadLeafletAsync();
+  els.viewRoadmapBtn.disabled = true;
+  els.viewSatelliteBtn.disabled = true;
+
+  function initMapProvider() {
+    const cfg = window.HERBAN_CONFIG || {};
+    const gmapsKey = String(cfg.GOOGLE_MAPS_API_KEY || "").trim();
+    if (gmapsKey) {
+      loadGoogleMapsAsync(gmapsKey);
+    } else {
+      loadLeafletAsync();
+    }
+  }
+
+  function loadGoogleMapsAsync(apiKey) {
+    window.gm_authFailure = () => {
+      showToast("Google Maps key rejected — check key/referrer settings. Falling back to OpenStreetMap.");
+      loadLeafletAsync();
+    };
+
+    window.__herbanGmapsReady = () => {
+      if (mapEngine.initGoogleMaps()) {
+        mapEngine.setPlants(getFilteredPlants(), state.selectedId);
+        if (state.plants.length > 0) {
+          mapEngine.fitToPlants(state.plants);
+        }
+      } else {
+        loadLeafletAsync();
+      }
+    };
+
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
+      apiKey
+    )}&callback=__herbanGmapsReady`;
+    script.async = true;
+    script.onerror = () => {
+      loadLeafletAsync();
+    };
+    document.head.appendChild(script);
   }
 
   function loadLeafletAsync() {
+    if (mapEngine.provider === "google") return;
+
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
@@ -144,22 +187,21 @@
     script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
     script.async = true;
     script.onload = () => {
-      if (typeof window.L === "undefined") return;
-      mapEngine.leafletAvailable = true;
-      mapEngine._initLeafletMap();
-      mapEngine.setPlants(getFilteredPlants(), state.selectedId);
-      els.modeLeafletBtn.disabled = false;
-      els.modeLeafletBtn.title = "Switch to interactive OpenStreetMap";
-      if (!state.userChangedMapMode) {
-        mapEngine.setMode("leaflet");
+      if (mapEngine.initLeafletMaps()) {
+        mapEngine.setPlants(getFilteredPlants(), state.selectedId);
+        if (state.plants.length > 0) {
+          mapEngine.fitToPlants(state.plants);
+        }
       }
     };
     script.onerror = () => {
-      els.modeLeafletBtn.disabled = true;
-      els.modeLeafletBtn.title = "Street Map unavailable offline (using Neighborhood Sketch)";
+      els.viewRoadmapBtn.disabled = true;
+      els.viewSatelliteBtn.disabled = true;
     };
     document.head.appendChild(script);
   }
+
+  initMapProvider();
 
   // Populate plant autocomplete datalist
   PLANT_SUGGESTIONS.forEach((item) => {
@@ -260,6 +302,20 @@
 
   function renderPlantList(filtered) {
     if (filtered.length === 0) {
+      if (state.plants.length === 0) {
+        els.plantList.innerHTML = `
+          <div class="empty-state">
+            <div style="font-size: 2rem;">🌱</div>
+            <h3>No plants tagged yet</h3>
+            <p>Be the first to map a public right-of-way herb, fruit tree, or neighbor-shared harvest in your area.</p>
+            <button type="button" class="btn btn-sm btn-primary" id="emptyTagBtn">+ Tag First Plant</button>
+          </div>
+        `;
+        const tagBtn = document.getElementById("emptyTagBtn");
+        if (tagBtn) tagBtn.addEventListener("click", enterTaggingMode);
+        return;
+      }
+
       els.plantList.innerHTML = `
         <div class="empty-state">
           <div style="font-size: 2rem;">🌿</div>
@@ -580,14 +636,12 @@
   });
 
   // Event Listeners: Map Controls
-  els.modeSketchBtn.addEventListener("click", () => {
-    state.userChangedMapMode = true;
-    mapEngine.setMode("sketch");
+  els.viewRoadmapBtn.addEventListener("click", () => {
+    mapEngine.setViewType("roadmap");
   });
 
-  els.modeLeafletBtn.addEventListener("click", () => {
-    state.userChangedMapMode = true;
-    mapEngine.setMode("leaflet");
+  els.viewSatelliteBtn.addEventListener("click", () => {
+    mapEngine.setViewType("hybrid");
   });
 
   els.zoomInBtn.addEventListener("click", () => mapEngine.zoomIn());
@@ -599,17 +653,13 @@
       showToast("Geolocation is not supported by your browser.");
       return;
     }
-    if (!mapEngine.leafletAvailable) {
-      showToast("Switch to Street Map (when online) to jump to your real location.");
+    if (!mapEngine.hasLiveMap()) {
+      showToast("Live map is still loading or offline.");
       return;
     }
     showToast("Finding your neighborhood...");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (mapEngine.mode !== "leaflet") {
-          state.userChangedMapMode = true;
-          mapEngine.setMode("leaflet");
-        }
         mapEngine.flyToCoords(pos.coords.latitude, pos.coords.longitude, 16);
         showToast("Centered on your location! Click '+ Tag a Plant' to add a spot nearby.");
       },
@@ -792,6 +842,6 @@
   (async function bootstrapStorage() {
     await storage.init();
     updateSyncBadge();
-    await refreshPlantsFromStore({ quiet: true });
+    await refreshPlantsFromStore({ quiet: true, fitMap: true });
   })();
 })();
