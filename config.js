@@ -13,8 +13,8 @@
 // 3. Default Map Center:
 //    - Update DEFAULT_CENTER to your city/neighborhood (used when no plants are tagged yet).
 window.HERBAN_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://tvmoribabryulgocdohn.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_BB6EEamY-y2_D1yFrtrHyQ_cMTx2-QJ",
   GOOGLE_MAPS_API_KEY: "",
   DEFAULT_CENTER: {
     lat: 39.8283,
