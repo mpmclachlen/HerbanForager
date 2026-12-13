@@ -55,6 +55,11 @@
           <button id="etiquetteBtn" class="btn btn-ghost" type="button">
             <span aria-hidden="true">🌱</span> Etiquette &amp; Safety
           </button>
+          <button id="authBtn" class="btn btn-ghost is-hidden" type="button">Sign In</button>
+          <div id="userAccountWrap" class="user-account-wrap is-hidden">
+            <span id="userDisplayName" class="user-pill"></span>
+            <button id="signOutBtn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
+          </div>
           <button id="tagPlantBtn" class="btn btn-primary" type="button">
             <span aria-hidden="true">+</span> Tag a Plant
           </button>
@@ -112,11 +117,15 @@
               <div class="herb-chips" id="herbChips" role="list"></div>
             </div>
 
-            <!-- Season / Availability Toggle -->
+            <!-- Season / Availability & Ownership Toggles -->
             <div class="filter-section filter-inline">
               <label class="toggle-check">
                 <input type="checkbox" id="readyOnlyToggle" />
                 <span>Only show <strong>Ready &amp; Abundant</strong> now</span>
+              </label>
+              <label class="toggle-check is-hidden" id="mySpotsWrap">
+                <input type="checkbox" id="mySpotsToggle" />
+                <span>Only show <strong>My Tagged Spots</strong></span>
               </label>
             </div>
           </div>
@@ -396,6 +405,51 @@
           <span></span>
           <button id="gotItEtiquetteBtn" class="btn btn-primary" type="button">Got it, happy foraging!</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Sign In / Create Account Modal -->
+    <div id="authModalBackdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-card modal-card-narrow">
+        <div class="modal-header">
+          <div>
+            <h2 id="authModalTitle">Herban Forager Account</h2>
+            <p class="modal-subtitle" id="authModalSubtitle">Sign in to tag plants and manage your shared listings.</p>
+          </div>
+          <button id="closeAuthModalBtn" class="icon-close" type="button" aria-label="Close account modal">&times;</button>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button id="authTabSignIn" class="auth-tab is-active" type="button" role="tab" aria-selected="true">Sign In</button>
+          <button id="authTabSignUp" class="auth-tab" type="button" role="tab" aria-selected="false">Create Account</button>
+        </div>
+
+        <form id="authForm" class="tag-form">
+          <div id="authDisplayNameRow" class="form-row is-hidden">
+            <label for="authDisplayNameInput">Display Name <span class="req">*</span></label>
+            <input id="authDisplayNameInput" name="displayName" type="text" placeholder="e.g. Maya L." />
+          </div>
+
+          <div class="form-row">
+            <label for="authEmailInput">Email <span class="req">*</span></label>
+            <input id="authEmailInput" name="email" type="email" placeholder="you@example.com" required />
+          </div>
+
+          <div class="form-row">
+            <label for="authPasswordInput">Password <span class="req">*</span></label>
+            <input id="authPasswordInput" name="password" type="password" minlength="6" placeholder="At least 6 characters" required />
+          </div>
+
+          <div id="authFeedback" class="auth-feedback is-hidden" role="alert"></div>
+
+          <div class="modal-footer">
+            <span></span>
+            <div class="modal-footer-right">
+              <button id="cancelAuthModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+              <button id="authSubmitBtn" class="btn btn-primary" type="submit">Sign In</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
 

@@ -21,14 +21,16 @@
    - **API restrictions:** `Restrict key` → select **Maps JavaScript API**.
 5. Paste the key into `GOOGLE_MAPS_API_KEY` inside `config.js`, and optionally set `DEFAULT_CENTER` to your city/neighborhood.
 
-### 2. Configure Supabase (Shared Multi-User Database)
+### 2. Configure Supabase (User Accounts & Global Plant Tags)
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Run `supabase/schema.sql` in the Supabase **SQL Editor**.
+2. Run `supabase/schema.sql` in the Supabase **SQL Editor**. This sets up `public.profiles`, `public.plants`, Row Level Security policies, and owner controls (`Pause`/`Delete`). It is safe to re-run on an existing database without losing tagged plants.
    *(If you previously ran sample seed data and want to clear it, run `truncate table public.plants;` in the SQL Editor.)*
-3. Copy your **Project URL** and **`anon` `public` key** into `config.js`.
+3. In **Authentication → URL Configuration**, set **Site URL** to `https://yourdomain.com` and add `https://yourdomain.com/**` (and `https://www.yourdomain.com/**`) to **Redirect URLs** so account confirmation emails redirect back to your site.
+4. Copy your **Project URL** and **`anon` `public` key** into `config.js`.
 
-### 3. Deploy to GitHub Pages
-Upload all files (`index.html`, `styles.css`, `config.js`, `data.js`, `storage.js`, `map-engine.js`, `app.js`) to the root of your public GitHub repository so GitHub Pages serves your custom domain directly.
+### 3. Deploy to GitHub Pages (Node.js 24 Native Workflow)
+1. Upload the project files—including `package.json` and `.github/workflows/deploy.yml`—to the root of your public GitHub repository (`main` branch).
+2. In GitHub, open **Settings → Pages → Build and deployment** and set **Source** to **`GitHub Actions`** (instead of `Deploy from a branch`). This replaces GitHub's legacy Node 20 Pages build with the Node.js 24 workflow in `.github/workflows/deploy.yml`.
 
 ## Running Locally
 

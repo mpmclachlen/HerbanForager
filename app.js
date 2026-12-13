@@ -17,12 +17,17 @@
       category: "all",
       plantType: "all",
       readyOnly: false,
+      mySpots: false,
     },
     selectedId: null,
     isTagging: false,
     pickedCoords: null,
-    userChangedMapMode: false,
+    userMovedMap: false,
+    autoLocated: false,
     isSubmitting: false,
+    currentUser: null,
+    authMode: "signin",
+    pendingTagAfterAuth: false,
   };
 
   // DOM References
@@ -37,8 +42,28 @@
     herbChips: document.getElementById("herbChips"),
     plantList: document.getElementById("plantList"),
     readyOnlyToggle: document.getElementById("readyOnlyToggle"),
+    mySpotsWrap: document.getElementById("mySpotsWrap"),
+    mySpotsToggle: document.getElementById("mySpotsToggle"),
     sidebar: document.getElementById("sidebar"),
     mobileDrawerToggle: document.getElementById("mobileDrawerToggle"),
+
+    authBtn: document.getElementById("authBtn"),
+    userAccountWrap: document.getElementById("userAccountWrap"),
+    userDisplayName: document.getElementById("userDisplayName"),
+    signOutBtn: document.getElementById("signOutBtn"),
+    authModalBackdrop: document.getElementById("authModalBackdrop"),
+    authModalSubtitle: document.getElementById("authModalSubtitle"),
+    closeAuthModalBtn: document.getElementById("closeAuthModalBtn"),
+    cancelAuthModalBtn: document.getElementById("cancelAuthModalBtn"),
+    authTabSignIn: document.getElementById("authTabSignIn"),
+    authTabSignUp: document.getElementById("authTabSignUp"),
+    authForm: document.getElementById("authForm"),
+    authDisplayNameRow: document.getElementById("authDisplayNameRow"),
+    authDisplayNameInput: document.getElementById("authDisplayNameInput"),
+    authEmailInput: document.getElementById("authEmailInput"),
+    authPasswordInput: document.getElementById("authPasswordInput"),
+    authFeedback: document.getElementById("authFeedback"),
+    authSubmitBtn: document.getElementById("authSubmitBtn"),
 
     detailDrawer: document.getElementById("detailDrawer"),
     taggingBanner: document.getElementById("taggingBanner"),
@@ -57,6 +82,7 @@
     plantSuggestionsList: document.getElementById("plantSuggestionsList"),
     categoryInput: document.getElementById("categoryInput"),
     homeownerFields: document.getElementById("homeownerFields"),
+    addedByInput: document.getElementById("addedByInput"),
 
     etiquetteBtn: document.getElementById("etiquetteBtn"),
     etiquetteModalBackdrop: document.getElementById("etiquetteModalBackdrop"),
@@ -85,19 +111,84 @@
       : "Demo mode: changes save to your browser only until Supabase or server.js is active";
   }
 
-  async function refreshPlantsFromStore({ quiet = false, fitMap = false } = {}) {
+  function updateAuthUI() {
+    const supportsAuth = storage.supportsAuth();
+    const user = state.currentUser;
+
+    if (!supportsAuth) {
+      els.authBtn.classList.add("is-hidden");
+      els.userAccountWrap.classList.add("is-hidden");
+      els.mySpotsWrap.classList.add("is-hidden");
+      return;
+    }
+
+    if (user) {
+      els.authBtn.classList.add("is-hidden");
+      els.userAccountWrap.classList.remove("is-hidden");
+      els.userDisplayName.textContent = `👤 ${user.displayName}`;
+      els.mySpotsWrap.classList.remove("is-hidden");
+    } else {
+      els.authBtn.classList.remove("is-hidden");
+      els.userAccountWrap.classList.add("is-hidden");
+      els.mySpotsWrap.classList.add("is-hidden");
+      if (state.filters.mySpots) {
+        state.filters.mySpots = false;
+        els.mySpotsToggle.checked = false;
+      }
+    }
+  }
+
+  async function refreshPlantsFromStore({ quiet = false } = {}) {
     try {
       const loaded = await storage.getPlants();
       state.plants = loaded;
       render();
-      if (fitMap && loaded.length > 0 && mapEngine.hasLiveMap()) {
-        mapEngine.fitToPlants(loaded);
-      }
       if (!quiet) {
         showToast("Updated map with latest community tags.");
       }
     } catch (err) {
       showToast(err.message || "Could not load shared plant spots.");
+    }
+  }
+
+  async function centerOnUserLocationOnLoad() {
+    if (state.autoLocated || state.userMovedMap || !mapEngine.hasLiveMap()) return;
+    state.autoLocated = true;
+
+    const tryIpFallback = async () => {
+      if (state.userMovedMap || !mapEngine.hasLiveMap()) return;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch("https://get.geojs.io/v1/ip/geo.json", {
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) return;
+        const geo = await res.json();
+        const lat = Number(geo.latitude);
+        const lng = Number(geo.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && !state.userMovedMap) {
+          mapEngine.flyToCoords(lat, lng, 12);
+        }
+      } catch (_) {
+        // Stay on default view if offline or blocked
+      }
+    };
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (state.userMovedMap || !mapEngine.hasLiveMap()) return;
+          mapEngine.flyToCoords(pos.coords.latitude, pos.coords.longitude, 14);
+        },
+        () => {
+          tryIpFallback();
+        },
+        { enableHighAccuracy: false, timeout: 5500, maximumAge: 300000 }
+      );
+    } else {
+      tryIpFallback();
     }
   }
 
@@ -161,9 +252,7 @@
     window.__herbanGmapsReady = () => {
       if (mapEngine.initGoogleMaps()) {
         mapEngine.setPlants(getFilteredPlants(), state.selectedId);
-        if (state.plants.length > 0) {
-          mapEngine.fitToPlants(state.plants);
-        }
+        centerOnUserLocationOnLoad();
       } else {
         loadLeafletAsync();
       }
@@ -194,9 +283,7 @@
     script.onload = () => {
       if (mapEngine.initLeafletMaps()) {
         mapEngine.setPlants(getFilteredPlants(), state.selectedId);
-        if (state.plants.length > 0) {
-          mapEngine.fitToPlants(state.plants);
-        }
+        centerOnUserLocationOnLoad();
       }
     };
     script.onerror = () => {
@@ -219,6 +306,12 @@
     const q = state.filters.search.trim().toLowerCase();
 
     return state.plants.filter((p) => {
+      if (
+        state.filters.mySpots &&
+        (!state.currentUser || p.userId !== state.currentUser.id)
+      ) {
+        return false;
+      }
       if (state.filters.access !== "all" && p.accessType !== state.filters.access) {
         return false;
       }
@@ -242,6 +335,7 @@
           p.scientificName,
           p.addressHint,
           p.description,
+          p.addedBy,
           p.ownerInfo ? p.ownerInfo.name : "",
         ]
           .join(" ")
@@ -259,7 +353,8 @@
       f.access !== "all" ||
       f.category !== "all" ||
       f.plantType !== "all" ||
-      f.readyOnly
+      f.readyOnly ||
+      f.mySpots
     );
   }
 
@@ -355,9 +450,13 @@
             </div>
           </div>
           <span class="access-badge ${
-            plant.accessType === "homeowner_shared" ? "is-homeowner" : "is-public"
+            plant.isPaused
+              ? "paused-badge"
+              : plant.accessType === "homeowner_shared"
+              ? "is-homeowner"
+              : "is-public"
           }">
-            ${escapeHtml(access.shortLabel)}
+            ${plant.isPaused ? "Paused" : escapeHtml(access.shortLabel)}
           </span>
         </div>
         <p class="plant-card-address">${escapeHtml(plant.addressHint)}</p>
@@ -393,6 +492,9 @@
     const cat = CATEGORIES[plant.category] || CATEGORIES.herb;
     const access = ACCESS_TYPES[plant.accessType];
     const status = HARVEST_STATUSES[plant.status] || HARVEST_STATUSES.abundant;
+    const isOwner = Boolean(
+      state.currentUser && plant.userId && plant.userId === state.currentUser.id
+    );
 
     const ownerSection =
       plant.accessType === "homeowner_shared" && plant.ownerInfo
@@ -403,6 +505,22 @@
         </div>
       `
         : "";
+
+    const ownerControls = isOwner
+      ? `
+        <div class="owner-actions-bar">
+          <span class="verify-meta">Tagged by you</span>
+          <div class="owner-actions-btns">
+            <button type="button" class="btn btn-sm btn-ghost" id="togglePauseSpotBtn">
+              ${plant.isPaused ? "Resume Sharing" : "Pause Sharing"}
+            </button>
+            <button type="button" class="btn btn-sm btn-danger-ghost" id="deleteSpotBtn">
+              Delete
+            </button>
+          </div>
+        </div>
+      `
+      : "";
 
     els.detailDrawer.innerHTML = `
       <div class="detail-header">
@@ -426,6 +544,11 @@
         }">
           ${escapeHtml(access.label)}
         </span>
+        ${
+          plant.isPaused
+            ? `<span class="access-badge paused-badge">Paused (only visible to you)</span>`
+            : ""
+        }
         <span class="access-badge" style="background: #F4F1EA; color: ${status.color};">
           <span class="status-dot" style="background: ${status.dot};"></span>
           ${escapeHtml(status.label)}
@@ -466,12 +589,14 @@
         <div class="verify-meta">
           <strong>${plant.verifiedCount}</strong> check-ins &middot; ${escapeHtml(
       plant.lastVerified || "Recently"
-    )}
+    )}<br />
+          <span>Tagged by ${escapeHtml(plant.addedBy || "Community Forager")}</span>
         </div>
         <button type="button" class="btn btn-sm btn-secondary" id="verifySpotBtn">
           ✓ Still Abundant
         </button>
       </div>
+      ${ownerControls}
     `;
 
     els.detailDrawer.classList.remove("is-hidden");
@@ -506,10 +631,48 @@
         showToast(err.message || "Could not save check-in.");
       }
     });
+
+    if (isOwner) {
+      const pauseBtn = document.getElementById("togglePauseSpotBtn");
+      pauseBtn.addEventListener("click", async () => {
+        pauseBtn.disabled = true;
+        try {
+          const updated = await storage.togglePausePlant(plant.id, !plant.isPaused);
+          const idx = state.plants.findIndex((p) => p.id === plant.id);
+          if (idx !== -1) state.plants[idx] = updated;
+          render();
+          showToast(
+            updated.isPaused
+              ? `"${plant.title}" paused (hidden from public map).`
+              : `"${plant.title}" is live on the public map again!`
+          );
+        } catch (err) {
+          pauseBtn.disabled = false;
+          showToast(err.message || "Could not update spot.");
+        }
+      });
+
+      const deleteBtn = document.getElementById("deleteSpotBtn");
+      deleteBtn.addEventListener("click", async () => {
+        if (!window.confirm(`Delete "${plant.title}" from the map?`)) return;
+        deleteBtn.disabled = true;
+        try {
+          await storage.deletePlant(plant.id);
+          state.plants = state.plants.filter((p) => p.id !== plant.id);
+          state.selectedId = null;
+          render();
+          showToast(`Removed "${plant.title}".`);
+        } catch (err) {
+          deleteBtn.disabled = false;
+          showToast(err.message || "Could not delete spot.");
+        }
+      });
+    }
   }
 
   function selectPlant(id, { fly = true } = {}) {
     state.selectedId = id;
+    if (fly) state.userMovedMap = true;
     const plant = state.plants.find((p) => p.id === id);
     mapEngine.setSelected(id);
     if (fly && plant) {
@@ -530,9 +693,11 @@
       category: "all",
       plantType: "all",
       readyOnly: false,
+      mySpots: false,
     };
     els.searchInput.value = "";
     els.readyOnlyToggle.checked = false;
+    els.mySpotsToggle.checked = false;
     syncFilterButtons();
     render();
   }
@@ -569,6 +734,15 @@
 
   // Tagging Workflow
   function enterTaggingMode() {
+    if (storage.supportsAuth() && !state.currentUser) {
+      state.pendingTagAfterAuth = true;
+      openAuthModal({
+        mode: "signin",
+        subtitle: "Sign in or create a free account to tag plants globally.",
+      });
+      return;
+    }
+
     state.isTagging = true;
     state.selectedId = null;
     renderDetailDrawer();
@@ -586,6 +760,9 @@
   function openTagModal(coords) {
     state.pickedCoords = coords;
     els.pickedCoordsDisplay.textContent = `📍 Pin placed at ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
+    if (state.currentUser && !els.addedByInput.value.trim()) {
+      els.addedByInput.value = state.currentUser.displayName;
+    }
     els.tagModalBackdrop.classList.remove("is-hidden");
     els.plantTypeInput.focus();
 
@@ -648,6 +825,11 @@
     render();
   });
 
+  els.mySpotsToggle.addEventListener("change", (e) => {
+    state.filters.mySpots = e.target.checked;
+    render();
+  });
+
   // Event Listeners: Map Controls & Free City/Street Jump Search
   function hideLocationResults() {
     els.locationResults.classList.add("is-hidden");
@@ -655,6 +837,7 @@
   }
 
   function jumpToPlace(place) {
+    state.userMovedMap = true;
     mapEngine.flyToCoords(place.lat, place.lng, place.zoom || 15);
     hideLocationResults();
     showToast(`Moved map to ${place.label}`);
@@ -730,9 +913,13 @@
 
   els.zoomInBtn.addEventListener("click", () => mapEngine.zoomIn());
   els.zoomOutBtn.addEventListener("click", () => mapEngine.zoomOut());
-  els.recenterBtn.addEventListener("click", () => mapEngine.recenter());
+  els.recenterBtn.addEventListener("click", () => {
+    state.userMovedMap = true;
+    mapEngine.recenter();
+  });
 
   els.locateMeBtn.addEventListener("click", () => {
+    state.userMovedMap = true;
     if (!navigator.geolocation) {
       showToast("Geolocation is not supported by your browser.");
       return;
@@ -895,6 +1082,103 @@
     }
   });
 
+  // Auth Modal
+  function setAuthMode(mode) {
+    state.authMode = mode === "signup" ? "signup" : "signin";
+    const isSignUp = state.authMode === "signup";
+    els.authTabSignIn.classList.toggle("is-active", !isSignUp);
+    els.authTabSignUp.classList.toggle("is-active", isSignUp);
+    els.authTabSignIn.setAttribute("aria-selected", String(!isSignUp));
+    els.authTabSignUp.setAttribute("aria-selected", String(isSignUp));
+    els.authDisplayNameRow.classList.toggle("is-hidden", !isSignUp);
+    els.authDisplayNameInput.required = isSignUp;
+    els.authSubmitBtn.textContent = isSignUp ? "Create Account" : "Sign In";
+    els.authFeedback.classList.add("is-hidden");
+    els.authFeedback.classList.remove("is-success");
+  }
+
+  function openAuthModal({ mode = "signin", subtitle } = {}) {
+    setAuthMode(mode);
+    els.authModalSubtitle.textContent =
+      subtitle || "Sign in to tag plants and manage your shared listings.";
+    els.authModalBackdrop.classList.remove("is-hidden");
+    if (mode === "signup") {
+      els.authDisplayNameInput.focus();
+    } else {
+      els.authEmailInput.focus();
+    }
+  }
+
+  function closeAuthModal({ clearPendingTag = true } = {}) {
+    els.authModalBackdrop.classList.add("is-hidden");
+    if (clearPendingTag) {
+      state.pendingTagAfterAuth = false;
+    }
+  }
+
+  els.authBtn.addEventListener("click", () => openAuthModal({ mode: "signin" }));
+  els.closeAuthModalBtn.addEventListener("click", () => closeAuthModal());
+  els.cancelAuthModalBtn.addEventListener("click", () => closeAuthModal());
+  els.authTabSignIn.addEventListener("click", () => setAuthMode("signin"));
+  els.authTabSignUp.addEventListener("click", () => setAuthMode("signup"));
+
+  els.signOutBtn.addEventListener("click", async () => {
+    await storage.signOut();
+    state.currentUser = null;
+    updateAuthUI();
+    await refreshPlantsFromStore({ quiet: true });
+    showToast("Signed out.");
+  });
+
+  els.authForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = els.authEmailInput.value.trim();
+    const password = els.authPasswordInput.value;
+    const displayName = els.authDisplayNameInput.value.trim();
+
+    els.authFeedback.classList.add("is-hidden");
+    els.authFeedback.classList.remove("is-success");
+    els.authSubmitBtn.disabled = true;
+    els.authSubmitBtn.textContent =
+      state.authMode === "signup" ? "Creating..." : "Signing in...";
+
+    try {
+      if (state.authMode === "signup") {
+        const res = await storage.signUp({ email, password, displayName });
+        if (res.needsEmailConfirmation) {
+          setAuthMode("signin");
+          els.authEmailInput.value = email;
+          els.authFeedback.textContent =
+            "Account created! Check your email for a confirmation link, then sign in.";
+          els.authFeedback.classList.add("is-success");
+          els.authFeedback.classList.remove("is-hidden");
+          return;
+        }
+        state.currentUser = res.user;
+      } else {
+        const res = await storage.signIn({ email, password });
+        state.currentUser = res.user;
+      }
+
+      const shouldTag = state.pendingTagAfterAuth;
+      els.authForm.reset();
+      closeAuthModal({ clearPendingTag: true });
+      updateAuthUI();
+      await refreshPlantsFromStore({ quiet: true });
+      showToast(`Welcome, ${state.currentUser.displayName}!`);
+      if (shouldTag) {
+        enterTaggingMode();
+      }
+    } catch (err) {
+      els.authFeedback.textContent = err.message || "Authentication failed.";
+      els.authFeedback.classList.remove("is-hidden");
+    } finally {
+      els.authSubmitBtn.disabled = false;
+      els.authSubmitBtn.textContent =
+        state.authMode === "signup" ? "Create Account" : "Sign In";
+    }
+  });
+
   // Etiquette Modal
   function toggleEtiquette(open) {
     els.etiquetteModalBackdrop.classList.toggle("is-hidden", !open);
@@ -904,18 +1188,22 @@
   els.gotItEtiquetteBtn.addEventListener("click", () => toggleEtiquette(false));
 
   // Close modals on backdrop click or Escape key
-  [els.tagModalBackdrop, els.etiquetteModalBackdrop].forEach((backdrop) => {
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) {
-        if (backdrop === els.tagModalBackdrop) closeTagModal();
-        else toggleEtiquette(false);
-      }
-    });
-  });
+  [els.tagModalBackdrop, els.etiquetteModalBackdrop, els.authModalBackdrop].forEach(
+    (backdrop) => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) {
+          if (backdrop === els.tagModalBackdrop) closeTagModal();
+          else if (backdrop === els.authModalBackdrop) closeAuthModal();
+          else toggleEtiquette(false);
+        }
+      });
+    }
+  );
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!els.locationResults.classList.contains("is-hidden")) hideLocationResults();
+      else if (!els.authModalBackdrop.classList.contains("is-hidden")) closeAuthModal();
       else if (!els.tagModalBackdrop.classList.contains("is-hidden")) closeTagModal();
       else if (!els.etiquetteModalBackdrop.classList.contains("is-hidden")) toggleEtiquette(false);
       else if (state.isTagging) exitTaggingMode();
@@ -926,7 +1214,16 @@
   render();
   (async function bootstrapStorage() {
     await storage.init();
+    state.currentUser = storage.getCurrentUser();
     updateSyncBadge();
-    await refreshPlantsFromStore({ quiet: true, fitMap: true });
+    updateAuthUI();
+
+    storage.onAuthChange(async (user) => {
+      state.currentUser = user;
+      updateAuthUI();
+      await refreshPlantsFromStore({ quiet: true });
+    });
+
+    await refreshPlantsFromStore({ quiet: true });
   })();
 })();

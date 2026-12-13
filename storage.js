@@ -1,6 +1,6 @@
-// Shared persistence adapter for Herban Forager.
+// Shared persistence & user account adapter for Herban Forager.
 // Automatically uses:
-// 1. Supabase (when config.js has SUPABASE_URL & SUPABASE_ANON_KEY)
+// 1. Supabase Auth + PostgreSQL (when config.js has SUPABASE_URL & SUPABASE_ANON_KEY)
 // 2. Local Node JSON API (when running via `node server.js`)
 // 3. Browser localStorage fallback (when opened directly via file://)
 (function (global) {
@@ -25,6 +25,8 @@
     const isHomeowner = row.access_type === "homeowner_shared";
     return {
       id: row.id,
+      userId: row.user_id || null,
+      isPaused: Boolean(row.is_paused),
       plantType: row.plant_type,
       title: row.title,
       scientificName: row.scientific_name || "",
@@ -49,8 +51,9 @@
     };
   }
 
-  function mapPlantToInsertRow(plant) {
+  function mapPlantToInsertRow(plant, userId) {
     return {
+      user_id: userId || null,
       plant_type: plant.plantType,
       title: plant.title,
       scientific_name: plant.scientificName || "",
@@ -68,6 +71,7 @@
       verified_count: 1,
       added_by: plant.addedBy || "Community Forager",
       is_approved: true,
+      is_paused: false,
     };
   }
 
@@ -79,6 +83,20 @@
       return { url, key };
     }
     return null;
+  }
+
+  function loadSupabaseSdk() {
+    if (global.supabase && typeof global.supabase.createClient === "function") {
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      script.async = true;
+      script.onload = () => resolve(Boolean(global.supabase && global.supabase.createClient));
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
   }
 
   async function checkLocalApiAvailable() {
@@ -112,15 +130,45 @@
     }
   }
 
+  function formatUser(user) {
+    if (!user) return null;
+    const meta = user.user_metadata || {};
+    const displayName =
+      String(meta.display_name || "").trim() ||
+      String(user.email || "Forager").split("@")[0];
+    return {
+      id: user.id,
+      email: user.email || "",
+      displayName,
+    };
+  }
+
   class HerbanStorageAdapter {
     constructor() {
       this.mode = "browser"; // 'supabase' | 'local-api' | 'browser'
       this.supabase = getSupabaseConfig();
+      this.client = null;
+      this.currentUser = null;
+      this.authListeners = [];
     }
 
     async init() {
       if (this.supabase) {
         this.mode = "supabase";
+        const sdkLoaded = await loadSupabaseSdk();
+        if (sdkLoaded) {
+          this.client = global.supabase.createClient(
+            this.supabase.url,
+            this.supabase.key
+          );
+          const { data } = await this.client.auth.getSession();
+          this.currentUser = formatUser(data && data.session ? data.session.user : null);
+
+          this.client.auth.onAuthStateChange((_event, session) => {
+            this.currentUser = formatUser(session ? session.user : null);
+            this.authListeners.forEach((cb) => cb(this.currentUser));
+          });
+        }
         return this.mode;
       }
       if (await checkLocalApiAvailable()) {
@@ -131,8 +179,20 @@
       return this.mode;
     }
 
+    supportsAuth() {
+      return this.mode === "supabase" && Boolean(this.client);
+    }
+
+    getCurrentUser() {
+      return this.currentUser;
+    }
+
+    onAuthChange(cb) {
+      this.authListeners.push(cb);
+    }
+
     getModeLabel() {
-      if (this.mode === "supabase") return "Live Shared DB";
+      if (this.mode === "supabase") return "Live Global DB";
       if (this.mode === "local-api") return "Local Shared Server";
       return "Browser Demo Only";
     }
@@ -141,6 +201,43 @@
       return this.mode === "supabase" || this.mode === "local-api";
     }
 
+    // ---------- Auth Methods (Supabase) ----------
+    async signUp({ email, password, displayName }) {
+      if (!this.client) throw new Error("Supabase Auth is not connected.");
+      const { data, error } = await this.client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: displayName },
+          emailRedirectTo: global.location.origin + global.location.pathname,
+        },
+      });
+      if (error) throw new Error(error.message);
+      this.currentUser = formatUser(data.session ? data.session.user : null);
+      return {
+        user: formatUser(data.user),
+        needsEmailConfirmation: !data.session,
+      };
+    }
+
+    async signIn({ email, password }) {
+      if (!this.client) throw new Error("Supabase Auth is not connected.");
+      const { data, error } = await this.client.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw new Error(error.message);
+      this.currentUser = formatUser(data.user);
+      return { user: this.currentUser };
+    }
+
+    async signOut() {
+      if (!this.client) return;
+      await this.client.auth.signOut();
+      this.currentUser = null;
+    }
+
+    // ---------- Plant CRUD ----------
     _supabaseHeaders(extra = {}) {
       return {
         apikey: this.supabase.key,
@@ -152,14 +249,22 @@
 
     async getPlants() {
       if (this.mode === "supabase") {
+        if (this.client) {
+          const { data, error } = await this.client
+            .from("plants")
+            .select("*")
+            .eq("is_approved", true)
+            .order("created_at", { ascending: false });
+          if (error) throw new Error(`Database load failed: ${error.message}`);
+          return (data || []).map(mapRowToPlant);
+        }
+
         const endpoint = `${this.supabase.url}/rest/v1/plants?select=*&is_approved=eq.true&order=created_at.desc`;
         const res = await fetch(endpoint, {
           headers: this._supabaseHeaders(),
           cache: "no-store",
         });
-        if (!res.ok) {
-          throw new Error(`Database load failed (${res.status})`);
-        }
+        if (!res.ok) throw new Error(`Database load failed (${res.status})`);
         const rows = await res.json();
         return rows.map(mapRowToPlant);
       }
@@ -175,19 +280,18 @@
 
     async createPlant(plantInput) {
       if (this.mode === "supabase") {
-        const endpoint = `${this.supabase.url}/rest/v1/plants`;
-        const payload = mapPlantToInsertRow(plantInput);
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: this._supabaseHeaders({ Prefer: "return=representation" }),
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          const text = await res.text();
-          throw new Error(`Could not save plant tag (${res.status}): ${text}`);
+        if (!this.client) throw new Error("Supabase client unavailable.");
+        if (!this.currentUser) {
+          throw new Error("Please sign in to publish a plant tag.");
         }
-        const rows = await res.json();
-        return mapRowToPlant(rows[0]);
+        const payload = mapPlantToInsertRow(plantInput, this.currentUser.id);
+        const { data, error } = await this.client
+          .from("plants")
+          .insert(payload)
+          .select()
+          .single();
+        if (error) throw new Error(`Could not save plant tag: ${error.message}`);
+        return mapRowToPlant(data);
       }
 
       if (this.mode === "local-api") {
@@ -207,6 +311,8 @@
       const created = {
         ...plantInput,
         id: `hf-${Date.now()}`,
+        userId: null,
+        isPaused: false,
         verifiedCount: 1,
         lastVerified: "Just now",
       };
@@ -215,17 +321,46 @@
       return created;
     }
 
+    async togglePausePlant(id, nextPaused) {
+      if (this.mode === "supabase" && this.client) {
+        const { data, error } = await this.client
+          .from("plants")
+          .update({ is_paused: Boolean(nextPaused) })
+          .eq("id", id)
+          .select()
+          .single();
+        if (error) throw new Error(`Could not update spot: ${error.message}`);
+        return mapRowToPlant(data);
+      }
+      throw new Error("Pause/Resume requires a signed-in Supabase account.");
+    }
+
+    async deletePlant(id) {
+      if (this.mode === "supabase" && this.client) {
+        const { error } = await this.client.from("plants").delete().eq("id", id);
+        if (error) throw new Error(`Could not delete spot: ${error.message}`);
+        return true;
+      }
+      throw new Error("Delete requires a signed-in Supabase account.");
+    }
+
     async verifyPlant(id) {
       if (this.mode === "supabase") {
+        if (this.client) {
+          const { data, error } = await this.client.rpc("verify_plant_spot", {
+            target_plant_id: id,
+          });
+          if (error) throw new Error(`Verification failed: ${error.message}`);
+          return mapRowToPlant(data);
+        }
+
         const endpoint = `${this.supabase.url}/rest/v1/rpc/verify_plant_spot`;
         const res = await fetch(endpoint, {
           method: "POST",
           headers: this._supabaseHeaders(),
           body: JSON.stringify({ target_plant_id: id }),
         });
-        if (!res.ok) {
-          throw new Error(`Verification failed (${res.status})`);
-        }
+        if (!res.ok) throw new Error(`Verification failed (${res.status})`);
         const row = await res.json();
         return mapRowToPlant(row);
       }

@@ -157,6 +157,27 @@ body {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.user-account-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--bg-sage-soft);
+  border: 1px solid #C8DCCB;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--pine-900);
 }
 
 /* Buttons */
@@ -496,6 +517,9 @@ body {
 
 .filter-inline {
   padding-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .toggle-check {
@@ -1258,6 +1282,82 @@ body {
 .verify-meta {
   font-size: 0.75rem;
   color: var(--ink-400);
+}
+
+.owner-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+.owner-actions-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  color: #B42318;
+  border-color: #F3C2BD;
+}
+
+.btn-danger-ghost:hover {
+  background: #FEF3F2;
+}
+
+.paused-badge {
+  background: #F3F4F6;
+  color: #4B5563;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-cream);
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  margin-bottom: 14px;
+}
+
+.auth-tab {
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-600);
+  cursor: pointer;
+}
+
+.auth-tab.is-active {
+  background: var(--bg-card);
+  color: var(--pine-900);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.auth-feedback {
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin-bottom: 10px;
+  background: #FEF3F2;
+  color: #B42318;
+  border: 1px solid #F7C9C4;
+}
+
+.auth-feedback.is-success {
+  background: #E6F4EC;
+  color: #1F5E43;
+  border-color: #B9DEC7;
 }
 
 /* Modals */
