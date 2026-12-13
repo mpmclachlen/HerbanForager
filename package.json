@@ -1,0 +1,13 @@
+{
+  "name": "herban-forager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Community map for tagging and discovering public right-of-way and homeowner-shared herbs, fruit trees, and bushes.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check config.js && node --check data.js && node --check storage.js && node --check geocoder.js && node --check map-engine.js && node --check app.js && node --check server.js"
+  }
+}
