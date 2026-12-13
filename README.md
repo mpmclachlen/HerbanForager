@@ -5,7 +5,7 @@
 ## Features
 
 - **Zero Placeholder Data**: Starts completely clean—only real community-tagged plants are displayed.
-- **Google Maps (Map & Satellite Views)**: Uses the Google Maps JavaScript API (`roadmap` and `hybrid` satellite-with-labels views) when `GOOGLE_MAPS_API_KEY` is set in `config.js`, with an OpenStreetMap/Esri Leaflet fallback if no Google key is configured yet.
+- **Free Map & Satellite Views + City/Street Jump Search**: Works for free out of the box with Leaflet (OpenStreetMap `Map` + Esri `Satellite` imagery) and OpenStreetMap Photon/Nominatim city/street search—zero API keys or credit cards required. Optionally supports Google Maps JS API if `GOOGLE_MAPS_API_KEY` is provided in `config.js`.
 - **Shared Persistence (Supabase)**: Tagged locations and `"Still Abundant"` check-ins save to PostgreSQL and appear for all visitors.
 - **Clear Ownership & Access Distinction**: Separates **Public Right-of-Way** spots from **Homeowner Shared** gardens (with steward names and sharing rules).
 - **Herb & Plant Filtering**: Search by plant or street, filter by access type, category, availability, or specific plant chips (e.g. `Rosemary`, `Fig`, `Mint`).

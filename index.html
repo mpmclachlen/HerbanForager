@@ -145,6 +145,20 @@
 
           <!-- Map Floating Controls (Top-Right) -->
           <div class="map-top-controls">
+            <div class="location-jump-wrap">
+              <form id="locationJumpForm" class="location-jump-form" role="search" aria-label="Jump to city or street">
+                <input
+                  id="locationJumpInput"
+                  type="search"
+                  placeholder="Jump to city or street..."
+                  aria-label="Jump to city, street, or postal code"
+                  autocomplete="off"
+                />
+                <button id="locationJumpBtn" class="location-jump-btn" type="submit">Go</button>
+              </form>
+              <div id="locationResults" class="location-results is-hidden" role="listbox"></div>
+            </div>
+
             <div class="map-mode-switch" role="group" aria-label="Map view">
               <button id="viewRoadmapBtn" class="mode-btn is-active" type="button">Map</button>
               <button id="viewSatelliteBtn" class="mode-btn" type="button">Satellite</button>
@@ -386,6 +400,7 @@
     <script src="config.js"></script>
     <script src="data.js"></script>
     <script src="storage.js"></script>
+    <script src="geocoder.js"></script>
     <script src="map-engine.js"></script>
     <script src="app.js"></script>
   </body>

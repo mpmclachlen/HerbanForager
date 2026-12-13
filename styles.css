@@ -862,7 +862,7 @@ body {
 /* Map Controls & Overlays */
 .tagging-banner {
   position: absolute;
-  top: 14px;
+  top: 64px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
@@ -896,7 +896,108 @@ body {
   position: absolute;
   top: 14px;
   right: 14px;
-  z-index: 30;
+  z-index: 32;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.location-jump-wrap {
+  position: relative;
+  width: 270px;
+}
+
+.location-jump-form {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 3px;
+  box-shadow: var(--shadow-sm);
+}
+
+.location-jump-form input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: var(--ink-900);
+}
+
+.location-jump-form input:focus {
+  outline: none;
+}
+
+.location-jump-btn {
+  border: none;
+  background: var(--sage-600);
+  color: #FFFFFF;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.location-jump-btn:hover {
+  background: var(--pine-700);
+}
+
+.location-jump-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.location-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  z-index: 45;
+}
+
+.location-result-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  padding: 9px 11px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.location-result-item:last-child {
+  border-bottom: none;
+}
+
+.location-result-item:hover {
+  background: var(--bg-sage-soft);
+}
+
+.location-result-title {
+  display: block;
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: var(--pine-900);
+}
+
+.location-result-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-400);
+  margin-top: 1px;
 }
 
 .map-mode-switch {
@@ -1431,6 +1532,21 @@ body {
     right: 12px;
     width: auto;
     max-height: 58%;
+  }
+
+  .map-top-controls {
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: calc(100% - 140px);
+  }
+
+  .location-jump-wrap {
+    order: 2;
+    width: min(260px, 78vw);
+  }
+
+  .tagging-banner {
+    top: 108px;
   }
 
   .form-grid-2,

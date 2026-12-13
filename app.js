@@ -65,6 +65,11 @@
 
     viewRoadmapBtn: document.getElementById("viewRoadmapBtn"),
     viewSatelliteBtn: document.getElementById("viewSatelliteBtn"),
+    locationJumpForm: document.getElementById("locationJumpForm"),
+    locationJumpInput: document.getElementById("locationJumpInput"),
+    locationJumpBtn: document.getElementById("locationJumpBtn"),
+    locationResults: document.getElementById("locationResults"),
+    addressHintInput: document.getElementById("addressHintInput"),
     zoomInBtn: document.getElementById("zoomInBtn"),
     zoomOutBtn: document.getElementById("zoomOutBtn"),
     locateMeBtn: document.getElementById("locateMeBtn"),
@@ -583,6 +588,14 @@
     els.pickedCoordsDisplay.textContent = `📍 Pin placed at ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
     els.tagModalBackdrop.classList.remove("is-hidden");
     els.plantTypeInput.focus();
+
+    if (window.HerbanGeocoder && !els.addressHintInput.value.trim()) {
+      window.HerbanGeocoder.reverseGeocode(coords.lat, coords.lng).then((hint) => {
+        if (hint && !els.addressHintInput.value.trim()) {
+          els.addressHintInput.value = hint;
+        }
+      });
+    }
   }
 
   function closeTagModal({ keepTagging = false } = {}) {
@@ -635,7 +648,78 @@
     render();
   });
 
-  // Event Listeners: Map Controls
+  // Event Listeners: Map Controls & Free City/Street Jump Search
+  function hideLocationResults() {
+    els.locationResults.classList.add("is-hidden");
+    els.locationResults.innerHTML = "";
+  }
+
+  function jumpToPlace(place) {
+    mapEngine.flyToCoords(place.lat, place.lng, place.zoom || 15);
+    hideLocationResults();
+    showToast(`Moved map to ${place.label}`);
+  }
+
+  els.locationJumpForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const query = els.locationJumpInput.value.trim();
+    if (query.length < 2) {
+      showToast("Enter a city, street, or postal code.");
+      return;
+    }
+
+    els.locationJumpBtn.disabled = true;
+    els.locationJumpBtn.textContent = "...";
+    try {
+      const results = await window.HerbanGeocoder.searchPlaces(query);
+      if (results.length === 0) {
+        hideLocationResults();
+        showToast("No matching places found. Try adding a city or state.");
+        return;
+      }
+      if (results.length === 1) {
+        jumpToPlace(results[0]);
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      results.forEach((place) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "location-result-item";
+        btn.setAttribute("role", "option");
+        btn.innerHTML = `
+          <span class="location-result-title">${escapeHtml(place.label)}</span>
+          ${
+            place.subtitle
+              ? `<span class="location-result-sub">${escapeHtml(place.subtitle)}</span>`
+              : ""
+          }
+        `;
+        btn.addEventListener("click", () => jumpToPlace(place));
+        frag.appendChild(btn);
+      });
+      els.locationResults.innerHTML = "";
+      els.locationResults.appendChild(frag);
+      els.locationResults.classList.remove("is-hidden");
+    } finally {
+      els.locationJumpBtn.disabled = false;
+      els.locationJumpBtn.textContent = "Go";
+    }
+  });
+
+  els.locationJumpInput.addEventListener("input", () => {
+    if (!els.locationJumpInput.value.trim()) {
+      hideLocationResults();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".location-jump-wrap")) {
+      hideLocationResults();
+    }
+  });
+
   els.viewRoadmapBtn.addEventListener("click", () => {
     mapEngine.setViewType("roadmap");
   });
@@ -831,7 +915,8 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (!els.tagModalBackdrop.classList.contains("is-hidden")) closeTagModal();
+      if (!els.locationResults.classList.contains("is-hidden")) hideLocationResults();
+      else if (!els.tagModalBackdrop.classList.contains("is-hidden")) closeTagModal();
       else if (!els.etiquetteModalBackdrop.classList.contains("is-hidden")) toggleEtiquette(false);
       else if (state.isTagging) exitTaggingMode();
     }
