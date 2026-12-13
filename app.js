@@ -1114,6 +1114,12 @@
   }
 
   function openAuthModal({ mode = "signin", subtitle } = {}) {
+    if (storage.supportsAuth() && !storage.hasAuthClient()) {
+      showToast(
+        "Account service could not load from CDN. Check tracker blocker or connection and reload."
+      );
+      return;
+    }
     setAuthMode(mode);
     els.authModalSubtitle.textContent =
       subtitle || "Sign in to tag plants and manage your shared listings.";
@@ -1230,6 +1236,17 @@
   // Initial Render + Shared Storage Initialization
   render();
   (async function bootstrapStorage() {
+    // Load public plant tags immediately without waiting on Auth SDK download
+    const fastSupabaseFetch =
+      storage.mode === "supabase"
+        ? refreshPlantsFromStore({ quiet: true })
+        : Promise.resolve();
+
+    if (storage.mode === "supabase") {
+      updateSyncBadge();
+      updateAuthUI();
+    }
+
     await storage.init();
     state.currentUser = storage.getCurrentUser();
     updateSyncBadge();
@@ -1241,6 +1258,9 @@
       await refreshPlantsFromStore({ quiet: true });
     });
 
-    await refreshPlantsFromStore({ quiet: true });
+    await fastSupabaseFetch;
+    if (storage.mode !== "supabase" || state.currentUser) {
+      await refreshPlantsFromStore({ quiet: true });
+    }
   })();
 })();

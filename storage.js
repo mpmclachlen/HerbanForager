@@ -77,26 +77,51 @@
 
   function getSupabaseConfig() {
     const cfg = global.HERBAN_CONFIG || {};
-    const url = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
-    const key = String(cfg.SUPABASE_ANON_KEY || "").trim();
+    let url = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    if (url && !/^https?:\/\//i.test(url)) {
+      url = `https://${url}`;
+    }
+    const key = String(
+      cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_PUBLISHABLE_KEY || cfg.SUPABASE_KEY || ""
+    ).trim();
     if (url && key) {
       return { url, key };
     }
     return null;
   }
 
-  function loadSupabaseSdk() {
-    if (global.supabase && typeof global.supabase.createClient === "function") {
-      return Promise.resolve(true);
-    }
+  function loadScriptWithTimeout(src, timeoutMs = 5000) {
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), timeoutMs);
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      script.src = src;
       script.async = true;
-      script.onload = () => resolve(Boolean(global.supabase && global.supabase.createClient));
-      script.onerror = () => resolve(false);
+      script.onload = () => done(Boolean(global.supabase && global.supabase.createClient));
+      script.onerror = () => done(false);
       document.head.appendChild(script);
     });
+  }
+
+  async function loadSupabaseSdk() {
+    if (global.supabase && typeof global.supabase.createClient === "function") {
+      return true;
+    }
+    const primary = await loadScriptWithTimeout(
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
+      5000
+    );
+    if (primary) return true;
+    return await loadScriptWithTimeout(
+      "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js",
+      5000
+    );
   }
 
   async function checkLocalApiAvailable() {
@@ -145,29 +170,33 @@
 
   class HerbanStorageAdapter {
     constructor() {
-      this.mode = "browser"; // 'supabase' | 'local-api' | 'browser'
       this.supabase = getSupabaseConfig();
+      this.mode = this.supabase ? "supabase" : "browser"; // 'supabase' | 'local-api' | 'browser'
       this.client = null;
       this.currentUser = null;
       this.authListeners = [];
     }
 
     async init() {
+      this.supabase = getSupabaseConfig();
       if (this.supabase) {
         this.mode = "supabase";
         const sdkLoaded = await loadSupabaseSdk();
         if (sdkLoaded) {
-          this.client = global.supabase.createClient(
-            this.supabase.url,
-            this.supabase.key
-          );
-          const { data } = await this.client.auth.getSession();
-          this.currentUser = formatUser(data && data.session ? data.session.user : null);
-
-          this.client.auth.onAuthStateChange((_event, session) => {
-            this.currentUser = formatUser(session ? session.user : null);
-            this.authListeners.forEach((cb) => cb(this.currentUser));
-          });
+          try {
+            this.client = global.supabase.createClient(
+              this.supabase.url,
+              this.supabase.key
+            );
+            this.client.auth.onAuthStateChange((_event, session) => {
+              this.currentUser = formatUser(session ? session.user : null);
+              this.authListeners.forEach((cb) => cb(this.currentUser));
+            });
+            const { data } = await this.client.auth.getSession();
+            this.currentUser = formatUser(data && data.session ? data.session.user : null);
+          } catch (err) {
+            console.warn("Supabase auth init error:", err);
+          }
         }
         return this.mode;
       }
@@ -179,7 +208,28 @@
       return this.mode;
     }
 
+    getConfigHint() {
+      const cfg = global.HERBAN_CONFIG;
+      if (!cfg) return "config.js did not load (check that config.js is in your repo root).";
+      const hasUrl = Boolean(String(cfg.SUPABASE_URL || "").trim());
+      const hasKey = Boolean(
+        String(
+          cfg.SUPABASE_ANON_KEY || cfg.SUPABASE_PUBLISHABLE_KEY || cfg.SUPABASE_KEY || ""
+        ).trim()
+      );
+      if (!hasUrl && !hasKey) {
+        return "SUPABASE_URL and SUPABASE_ANON_KEY are blank in config.js.";
+      }
+      if (!hasUrl) return "SUPABASE_URL is blank in config.js.";
+      if (!hasKey) return "SUPABASE_ANON_KEY is blank in config.js.";
+      return "";
+    }
+
     supportsAuth() {
+      return this.mode === "supabase";
+    }
+
+    hasAuthClient() {
       return this.mode === "supabase" && Boolean(this.client);
     }
 
