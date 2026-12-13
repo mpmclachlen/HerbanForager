@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=3" />
   </head>
   <body>
     <div class="app-shell">
@@ -52,8 +52,10 @@
         </div>
 
         <div class="topbar-actions">
-          <button id="etiquetteBtn" class="btn btn-ghost" type="button">
-            <span aria-hidden="true">🌱</span> Etiquette &amp; Safety
+          <button id="etiquetteBtn" class="btn btn-ghost" type="button" title="Etiquette &amp; Safety">
+            <span aria-hidden="true">🌱</span>
+            <span class="label-desktop">Etiquette &amp; Safety</span>
+            <span class="label-mobile">Guide</span>
           </button>
           <button id="authBtn" class="btn btn-ghost is-hidden" type="button">Sign In</button>
           <div id="userAccountWrap" class="user-account-wrap is-hidden">
@@ -61,13 +63,16 @@
             <button id="signOutBtn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
           </div>
           <button id="tagPlantBtn" class="btn btn-primary" type="button">
-            <span aria-hidden="true">+</span> Tag a Plant
+            <span aria-hidden="true">+</span>
+            <span class="label-desktop">Tag a Plant</span>
+            <span class="label-mobile">Tag</span>
           </button>
         </div>
       </header>
 
       <!-- Main Workspace -->
       <main class="workspace">
+        <div id="sidebarBackdrop" class="sidebar-backdrop is-hidden" aria-hidden="true"></div>
         <!-- Left Discovery & Filter Sidebar -->
         <aside class="sidebar" id="sidebar" aria-label="Filter and browse tagged plants">
           <div class="sidebar-header">
@@ -79,6 +84,9 @@
                   ↻
                 </button>
                 <button id="resetFiltersBtn" class="link-btn is-hidden" type="button">Reset all</button>
+                <button id="closeSidebarBtn" class="icon-close mobile-only-close" type="button" aria-label="Close list">
+                  &times;
+                </button>
               </div>
             </div>
 
@@ -455,11 +463,11 @@
 
     <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
 
-    <script src="config.js"></script>
-    <script src="data.js"></script>
-    <script src="storage.js"></script>
-    <script src="geocoder.js"></script>
-    <script src="map-engine.js"></script>
-    <script src="app.js"></script>
+    <script src="config.js?v=2"></script>
+    <script src="data.js?v=2"></script>
+    <script src="storage.js?v=2"></script>
+    <script src="geocoder.js?v=2"></script>
+    <script src="map-engine.js?v=2"></script>
+    <script src="app.js?v=3"></script>
   </body>
 </html>

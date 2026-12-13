@@ -45,6 +45,8 @@
     mySpotsWrap: document.getElementById("mySpotsWrap"),
     mySpotsToggle: document.getElementById("mySpotsToggle"),
     sidebar: document.getElementById("sidebar"),
+    sidebarBackdrop: document.getElementById("sidebarBackdrop"),
+    closeSidebarBtn: document.getElementById("closeSidebarBtn"),
     mobileDrawerToggle: document.getElementById("mobileDrawerToggle"),
 
     authBtn: document.getElementById("authBtn"),
@@ -106,10 +108,17 @@
   function updateSyncBadge() {
     els.syncBadge.textContent = storage.getModeLabel();
     els.syncBadge.classList.toggle("is-shared", storage.isShared());
+    const hint = storage.getConfigHint();
     els.syncBadge.title = storage.isShared()
       ? "Tagged spots persist in the shared database for all users"
-      : "Demo mode: changes save to your browser only until Supabase or server.js is active";
+      : `Demo mode: ${hint || "Supabase not configured"}`;
   }
+
+  els.syncBadge.addEventListener("click", () => {
+    if (!storage.isShared()) {
+      showToast(storage.getConfigHint() || "Add SUPABASE_URL & SUPABASE_ANON_KEY to config.js");
+    }
+  });
 
   function updateAuthUI() {
     const supportsAuth = storage.supportsAuth();
@@ -471,7 +480,7 @@
 
       card.addEventListener("click", () => {
         selectPlant(plant.id, { fly: true });
-        els.sidebar.classList.remove("is-open");
+        setMobileSidebarOpen(false);
       });
 
       frag.appendChild(card);
@@ -732,6 +741,11 @@
     renderDetailDrawer();
   }
 
+  function setMobileSidebarOpen(open) {
+    els.sidebar.classList.toggle("is-open", open);
+    els.sidebarBackdrop.classList.toggle("is-hidden", !open);
+  }
+
   // Tagging Workflow
   function enterTaggingMode() {
     if (storage.supportsAuth() && !state.currentUser) {
@@ -748,7 +762,7 @@
     renderDetailDrawer();
     mapEngine.setTaggingMode(true);
     els.taggingBanner.classList.remove("is-hidden");
-    els.sidebar.classList.remove("is-open");
+    setMobileSidebarOpen(false);
   }
 
   function exitTaggingMode() {
@@ -946,8 +960,10 @@
   });
 
   els.mobileDrawerToggle.addEventListener("click", () => {
-    els.sidebar.classList.toggle("is-open");
+    setMobileSidebarOpen(!els.sidebar.classList.contains("is-open"));
   });
+  els.closeSidebarBtn.addEventListener("click", () => setMobileSidebarOpen(false));
+  els.sidebarBackdrop.addEventListener("click", () => setMobileSidebarOpen(false));
 
   // Event Listeners: Tagging & Modals
   els.tagPlantBtn.addEventListener("click", () => {
@@ -1203,6 +1219,7 @@
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!els.locationResults.classList.contains("is-hidden")) hideLocationResults();
+      else if (els.sidebar.classList.contains("is-open")) setMobileSidebarOpen(false);
       else if (!els.authModalBackdrop.classList.contains("is-hidden")) closeAuthModal();
       else if (!els.tagModalBackdrop.classList.contains("is-hidden")) closeTagModal();
       else if (!els.etiquetteModalBackdrop.classList.contains("is-hidden")) toggleEtiquette(false);

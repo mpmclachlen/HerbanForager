@@ -52,6 +52,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -1591,15 +1592,65 @@ body {
   box-shadow: var(--shadow-md);
 }
 
-.mobile-drawer-btn {
+.mobile-drawer-btn,
+.label-mobile,
+.mobile-only-close,
+.sidebar-backdrop {
   display: none;
 }
 
-/* Responsive */
+/* Responsive (Tablets & Mobile) */
 @media (max-width: 900px) {
   .topbar {
     flex-wrap: wrap;
-    padding: 10px 14px;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .brand-text h1 {
+    font-size: 1.05rem;
+  }
+
+  .brand-tagline {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .label-desktop {
+    display: none;
+  }
+
+  .label-mobile {
+    display: inline;
+  }
+
+  .topbar-actions .btn {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 0.79rem;
+  }
+
+  .user-pill {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 0.75rem;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .search-wrap {
@@ -1608,13 +1659,33 @@ body {
     flex-basis: 100%;
   }
 
+  .search-wrap input {
+    height: 36px;
+    font-size: 16px;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(20, 32, 24, 0.42);
+    z-index: 1290;
+  }
+
+  .mobile-only-close {
+    display: inline-grid;
+    place-items: center;
+  }
+
   .sidebar {
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-    width: min(360px, 88vw);
+    width: min(370px, 90vw);
     z-index: 1300;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     transform: translateX(-100%);
     transition: transform 0.22s ease;
     box-shadow: var(--shadow-lg);
@@ -1624,19 +1695,48 @@ body {
     transform: translateX(0);
   }
 
+  .plant-list {
+    overflow-y: visible;
+    min-height: 220px;
+  }
+
+  .map-top-controls {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .location-jump-wrap {
+    order: 1;
+    width: 100%;
+  }
+
+  .location-jump-form input {
+    font-size: 16px;
+  }
+
+  .map-mode-switch {
+    order: 2;
+    align-self: flex-end;
+  }
+
   .mobile-drawer-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     position: absolute;
-    top: 14px;
-    left: 14px;
+    top: 62px;
+    left: 10px;
     z-index: 1150;
     height: 36px;
     padding: 0 13px;
     border-radius: 999px;
     border: 1px solid var(--border-soft);
-    background: rgba(255, 255, 255, 0.96);
+    background: #FFFFFF;
     font-family: inherit;
     font-size: 0.8rem;
     font-weight: 700;
@@ -1645,28 +1745,76 @@ body {
     cursor: pointer;
   }
 
+  .tagging-banner {
+    top: 106px;
+    left: 10px;
+    right: 10px;
+    transform: none;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .tagging-banner-actions {
+    justify-content: flex-end;
+  }
+
+  .map-zoom-controls {
+    right: 10px;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .map-ctrl-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .map-legend {
+    left: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 10px;
+    gap: 10px;
+    font-size: 0.72rem;
+  }
+
   .detail-drawer {
     top: auto;
-    bottom: 14px;
-    left: 12px;
-    right: 12px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    right: 8px;
     width: auto;
-    max-height: 58%;
+    max-width: none;
+    max-height: 58dvh;
+    z-index: 1220;
+    border-radius: 18px;
   }
 
-  .map-top-controls {
-    flex-direction: column;
+  .modal-backdrop {
     align-items: flex-end;
-    max-width: calc(100% - 140px);
+    padding: 0;
   }
 
-  .location-jump-wrap {
-    order: 2;
-    width: min(260px, 78vw);
+  .modal-card {
+    max-width: none;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   }
 
-  .tagging-banner {
-    top: 108px;
+  .tag-form input[type="text"],
+  .tag-form input[type="email"],
+  .tag-form input[type="password"],
+  .tag-form select,
+  .tag-form textarea {
+    font-size: 16px;
+  }
+
+  .toast {
+    max-width: calc(100vw - 24px);
+    text-align: center;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   }
 
   .form-grid-2,
