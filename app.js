@@ -9,6 +9,8 @@
   } = window.HerbanData;
   const storage = window.HerbanStorage;
 
+  const DEFAULT_RADIUS_MILES = 10;
+
   const state = {
     plants: INITIAL_PLANTS.map((p) => ({ ...p })),
     filters: {
@@ -18,7 +20,10 @@
       plantType: "all",
       readyOnly: false,
       mySpots: false,
+      radiusMiles: DEFAULT_RADIUS_MILES,
     },
+    userLocation: null,
+    locationUnavailable: false,
     selectedId: null,
     isTagging: false,
     pickedCoords: null,
@@ -39,6 +44,7 @@
     syncBadge: document.getElementById("syncBadge"),
     refreshSpotsBtn: document.getElementById("refreshSpotsBtn"),
     mobileCount: document.getElementById("mobileCount"),
+    distanceHint: document.getElementById("distanceHint"),
     herbChips: document.getElementById("herbChips"),
     plantList: document.getElementById("plantList"),
     readyOnlyToggle: document.getElementById("readyOnlyToggle"),
@@ -160,12 +166,41 @@
     }
   }
 
+  function distanceMiles(lat1, lng1, lat2, lng2) {
+    const R = 3958.7613;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) *
+        Math.sin(dLng / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function formatDistance(miles) {
+    if (!Number.isFinite(miles)) return "";
+    if (miles < 0.1) {
+      const feet = Math.max(50, Math.round((miles * 5280) / 50) * 50);
+      return `${feet} ft`;
+    }
+    if (miles < 10) return `${miles.toFixed(1)} mi`;
+    return `${Math.round(miles)} mi`;
+  }
+
+  function setUserLocation(lat, lng, source) {
+    state.userLocation = { lat, lng, source };
+    state.locationUnavailable = false;
+    render();
+  }
+
   async function centerOnUserLocationOnLoad() {
-    if (state.autoLocated || state.userMovedMap || !mapEngine.hasLiveMap()) return;
+    if (state.autoLocated) return;
     state.autoLocated = true;
 
     const tryIpFallback = async () => {
-      if (state.userMovedMap || !mapEngine.hasLiveMap()) return;
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 3000);
@@ -173,23 +208,35 @@
           signal: controller.signal,
         });
         clearTimeout(timer);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error("IP geo failed");
         const geo = await res.json();
         const lat = Number(geo.latitude);
         const lng = Number(geo.longitude);
-        if (Number.isFinite(lat) && Number.isFinite(lng) && !state.userMovedMap) {
-          mapEngine.flyToCoords(lat, lng, 12);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          setUserLocation(lat, lng, "ip");
+          if (!state.userMovedMap && mapEngine.hasLiveMap()) {
+            mapEngine.flyToCoords(lat, lng, 12);
+          }
+          return;
         }
       } catch (_) {
         // Stay on default view if offline or blocked
+      }
+      if (!state.userLocation) {
+        state.locationUnavailable = true;
+        render();
       }
     };
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          if (state.userMovedMap || !mapEngine.hasLiveMap()) return;
-          mapEngine.flyToCoords(pos.coords.latitude, pos.coords.longitude, 14);
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setUserLocation(lat, lng, "gps");
+          if (!state.userMovedMap && mapEngine.hasLiveMap()) {
+            mapEngine.flyToCoords(lat, lng, 14);
+          }
         },
         () => {
           tryIpFallback();
@@ -260,7 +307,7 @@
 
     window.__herbanGmapsReady = () => {
       if (mapEngine.initGoogleMaps()) {
-        mapEngine.setPlants(getFilteredPlants(), state.selectedId);
+        mapEngine.setPlants(getFilteredPlants({ ignoreRadius: true }), state.selectedId);
         centerOnUserLocationOnLoad();
       } else {
         loadLeafletAsync();
@@ -291,7 +338,7 @@
     script.async = true;
     script.onload = () => {
       if (mapEngine.initLeafletMaps()) {
-        mapEngine.setPlants(getFilteredPlants(), state.selectedId);
+        mapEngine.setPlants(getFilteredPlants({ ignoreRadius: true }), state.selectedId);
         centerOnUserLocationOnLoad();
       }
     };
@@ -311,10 +358,27 @@
     els.plantSuggestionsList.appendChild(opt);
   });
 
-  function getFilteredPlants(options = { ignorePlantType: false }) {
-    const q = state.filters.search.trim().toLowerCase();
+  function getPlantDistance(plant) {
+    if (!state.userLocation) return null;
+    return distanceMiles(
+      state.userLocation.lat,
+      state.userLocation.lng,
+      plant.lat,
+      plant.lng
+    );
+  }
 
-    return state.plants.filter((p) => {
+  function getFilteredPlants(
+    options = { ignorePlantType: false, ignoreRadius: false }
+  ) {
+    const q = state.filters.search.trim().toLowerCase();
+    const applyRadius =
+      !options.ignoreRadius &&
+      state.userLocation &&
+      state.filters.radiusMiles !== "all";
+    const maxMiles = Number(state.filters.radiusMiles);
+
+    const matched = state.plants.filter((p) => {
       if (
         state.filters.mySpots &&
         (!state.currentUser || p.userId !== state.currentUser.id)
@@ -351,8 +415,20 @@
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
+      if (applyRadius) {
+        const dist = getPlantDistance(p);
+        if (dist === null || dist > maxMiles) return false;
+      }
       return true;
     });
+
+    if (state.userLocation) {
+      return matched
+        .map((p) => ({ ...p, _distanceMiles: getPlantDistance(p) }))
+        .sort((a, b) => a._distanceMiles - b._distanceMiles);
+    }
+
+    return matched;
   }
 
   function hasActiveFilters() {
@@ -363,12 +439,13 @@
       f.category !== "all" ||
       f.plantType !== "all" ||
       f.readyOnly ||
-      f.mySpots
+      f.mySpots ||
+      f.radiusMiles !== DEFAULT_RADIUS_MILES
     );
   }
 
   function renderHerbChips() {
-    // Count available plant types given current access/category/search/ready filters
+    // Count available plant types given current access/category/search/ready/radius filters
     const base = getFilteredPlants({ ignorePlantType: true });
     const counts = new Map();
     base.forEach((p) => {
@@ -409,7 +486,7 @@
     els.herbChips.appendChild(frag);
   }
 
-  function renderPlantList(filtered) {
+  function renderPlantList(filtered, allMatchingBeyondRadius) {
     if (filtered.length === 0) {
       if (state.plants.length === 0) {
         els.plantList.innerHTML = `
@@ -421,6 +498,39 @@
           </div>
         `;
         const tagBtn = document.getElementById("emptyTagBtn");
+        if (tagBtn) tagBtn.addEventListener("click", enterTaggingMode);
+        return;
+      }
+
+      if (
+        state.userLocation &&
+        state.filters.radiusMiles !== "all" &&
+        allMatchingBeyondRadius.length > 0
+      ) {
+        const radiusLabel = `${state.filters.radiusMiles} mi`;
+        const nextRadius = Number(state.filters.radiusMiles) < 25 ? 25 : "all";
+        const expandLabel = nextRadius === 25 ? "Expand to 25 mi" : "Show All Distances";
+        els.plantList.innerHTML = `
+          <div class="empty-state">
+            <div style="font-size: 2rem;">📍</div>
+            <h3>No spots within ${escapeHtml(radiusLabel)}</h3>
+            <p>${allMatchingBeyondRadius.length} matching ${
+          allMatchingBeyondRadius.length === 1 ? "spot is" : "spots are"
+        } tagged farther away.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-sm btn-secondary" id="emptyExpandBtn">${expandLabel}</button>
+              <button type="button" class="btn btn-sm btn-primary" id="emptyNearbyTagBtn">+ Tag Nearby</button>
+            </div>
+          </div>
+        `;
+        const expandBtn = document.getElementById("emptyExpandBtn");
+        if (expandBtn) {
+          expandBtn.addEventListener("click", () => {
+            state.filters.radiusMiles = nextRadius;
+            render();
+          });
+        }
+        const tagBtn = document.getElementById("emptyNearbyTagBtn");
         if (tagBtn) tagBtn.addEventListener("click", enterTaggingMode);
         return;
       }
@@ -444,6 +554,10 @@
       const access = ACCESS_TYPES[plant.accessType];
       const status = HARVEST_STATUSES[plant.status] || HARVEST_STATUSES.abundant;
       const isSelected = plant.id === state.selectedId;
+      const distLabel =
+        typeof plant._distanceMiles === "number"
+          ? formatDistance(plant._distanceMiles)
+          : "";
 
       const card = document.createElement("button");
       card.type = "button";
@@ -474,7 +588,11 @@
             <span class="status-dot" style="background: ${status.dot};"></span>
             ${escapeHtml(status.label)}
           </span>
-          <span>✓ ${plant.verifiedCount} verified</span>
+          ${
+            distLabel
+              ? `<span class="distance-badge">${escapeHtml(distLabel)}</span>`
+              : `<span>✓ ${plant.verifiedCount} verified</span>`
+          }
         </div>
       `;
 
@@ -569,7 +687,13 @@
         </button>
       </div>
 
-      <div class="detail-location">📍 ${escapeHtml(plant.addressHint)}</div>
+      <div class="detail-location">📍 ${escapeHtml(plant.addressHint)}${
+        state.userLocation
+          ? ` &middot; <strong>${escapeHtml(
+              formatDistance(getPlantDistance(plant))
+            )} away</strong>`
+          : ""
+      }</div>
 
       ${ownerSection}
 
@@ -703,6 +827,7 @@
       plantType: "all",
       readyOnly: false,
       mySpots: false,
+      radiusMiles: DEFAULT_RADIUS_MILES,
     };
     els.searchInput.value = "";
     els.readyOnlyToggle.checked = false;
@@ -721,23 +846,49 @@
     document.querySelectorAll(".cat-pill").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.category === state.filters.category);
     });
+    document.querySelectorAll(".radius-pill").forEach((btn) => {
+      btn.classList.toggle(
+        "is-active",
+        String(btn.dataset.radius) === String(state.filters.radiusMiles)
+      );
+    });
+
+    if (els.distanceHint) {
+      if (state.userLocation) {
+        els.distanceHint.textContent =
+          state.filters.radiusMiles === "all"
+            ? "Sorted nearest first"
+            : `Nearest within ${state.filters.radiusMiles} mi`;
+      } else if (state.locationUnavailable) {
+        els.distanceHint.textContent = "Location off — showing all";
+      } else {
+        els.distanceHint.textContent = "Detecting location...";
+      }
+    }
   }
 
   function render() {
     syncFilterButtons();
     renderHerbChips();
 
-    const filtered = getFilteredPlants();
-    const label = `${filtered.length} ${filtered.length === 1 ? "spot" : "spots"}`;
-    els.resultsCount.textContent = label;
-    els.mobileCount.textContent = String(filtered.length);
+    const listFiltered = getFilteredPlants();
+    const mapFiltered = getFilteredPlants({ ignoreRadius: true });
 
-    if (state.selectedId && !filtered.some((p) => p.id === state.selectedId)) {
+    const label = `${listFiltered.length} ${
+      listFiltered.length === 1 ? "spot" : "spots"
+    }`;
+    els.resultsCount.textContent = label;
+    els.mobileCount.textContent = String(listFiltered.length);
+
+    if (
+      state.selectedId &&
+      !mapFiltered.some((p) => p.id === state.selectedId)
+    ) {
       state.selectedId = null;
     }
 
-    renderPlantList(filtered);
-    mapEngine.setPlants(filtered, state.selectedId);
+    renderPlantList(listFiltered, mapFiltered);
+    mapEngine.setPlants(mapFiltered, state.selectedId);
     renderDetailDrawer();
   }
 
@@ -830,6 +981,14 @@
           state.filters.plantType = "all";
         }
       }
+      render();
+    });
+  });
+
+  document.querySelectorAll(".radius-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.radius;
+      state.filters.radiusMiles = val === "all" ? "all" : Number(val);
       render();
     });
   });
@@ -945,6 +1104,7 @@
     showToast("Finding your neighborhood...");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setUserLocation(pos.coords.latitude, pos.coords.longitude, "gps");
         mapEngine.flyToCoords(pos.coords.latitude, pos.coords.longitude, 16);
         showToast("Centered on your location! Click '+ Tag a Plant' to add a spot nearby.");
       },

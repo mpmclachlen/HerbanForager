@@ -516,6 +516,53 @@ body {
   opacity: 0.78;
 }
 
+.radius-pills {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.radius-pill {
+  padding: 5px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-cream);
+  color: var(--ink-600);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s;
+}
+
+.radius-pill:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-sage-soft);
+}
+
+.radius-pill.is-active {
+  background: var(--pine-900);
+  color: #FFFFFF;
+  border-color: var(--pine-900);
+}
+
+.distance-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--pine-700);
+  background: var(--bg-sage-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 .filter-inline {
   padding-top: 2px;
   display: flex;

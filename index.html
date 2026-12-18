@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=3" />
+    <link rel="stylesheet" href="styles.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -123,6 +123,21 @@
                 <span class="filter-hint">e.g. Rosemary</span>
               </div>
               <div class="herb-chips" id="herbChips" role="list"></div>
+            </div>
+
+            <!-- Distance Radius Filter -->
+            <div class="filter-section">
+              <div class="filter-label-row">
+                <span class="filter-label">Distance from you</span>
+                <span id="distanceHint" class="filter-hint">Detecting location...</span>
+              </div>
+              <div class="radius-pills" id="radiusPills" role="group" aria-label="Distance radius filter">
+                <button class="radius-pill" data-radius="2" type="button">2 mi</button>
+                <button class="radius-pill" data-radius="5" type="button">5 mi</button>
+                <button class="radius-pill is-active" data-radius="10" type="button">10 mi</button>
+                <button class="radius-pill" data-radius="25" type="button">25 mi</button>
+                <button class="radius-pill" data-radius="all" type="button">All</button>
+              </div>
             </div>
 
             <!-- Season / Availability & Ownership Toggles -->
@@ -468,6 +483,6 @@
     <script src="storage.js?v=4"></script>
     <script src="geocoder.js?v=2"></script>
     <script src="map-engine.js?v=2"></script>
-    <script src="app.js?v=4"></script>
+    <script src="app.js?v=5"></script>
   </body>
 </html>
